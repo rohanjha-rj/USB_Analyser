@@ -1,0 +1,26 @@
+{
+  "name": "usb-dead-drop-analyzer",
+  "version": "1.0.0",
+  "description": "USB Dead Drop Analyzer - Cybersecurity tool for detecting threats on USB storage devices",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "lint": "eslint src/**/*.js"
+  },
+  "keywords": ["electron", "usb", "cybersecurity", "forensics", "analyzer"],
+  "author": "USB Analyzer Team",
+  "license": "MIT",
+  "dependencies": {
+    "drivelist": "^9.2.4",
+    "mime-types": "^2.1.35",
+    "chokidar": "^3.5.3"
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "jest": "^29.7.0",
+    "eslint": "^8.56.0"
+  }
+}

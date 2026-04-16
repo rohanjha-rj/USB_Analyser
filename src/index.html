@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self'" />
+  <title>USB Dead Drop Analyzer</title>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════
+     TITLEBAR
+═══════════════════════════════════════════════════════════ -->
+<div id="titlebar">
+  <div id="titlebar-logo">
+    <span class="logo-icon">🔬</span>
+    <span>USB ANALYZER</span>
+  </div>
+  <div id="titlebar-title">Dead Drop Security Analysis Tool</div>
+  <div id="window-controls">
+    <button class="win-btn" id="btn-minimize" title="Minimize"></button>
+    <button class="win-btn" id="btn-maximize" title="Maximize"></button>
+    <button class="win-btn" id="btn-close"    title="Close"></button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════
+     APP LAYOUT
+═══════════════════════════════════════════════════════════ -->
+<div id="app">
+  <!-- Glowing Background Overlays -->
+  <div class="bg-abstract"></div>
+  <div class="bg-abstract secondary"></div>
+
+  <!-- ─────────── SIDEBAR ─────────── -->
+  <nav id="sidebar">
+    <div class="sidebar-section-label">Navigation</div>
+
+    <div class="nav-item active" data-view="dashboard" id="nav-dashboard">
+      <span class="nav-icon">🏠</span><span>Dashboard</span>
+    </div>
+    <div class="nav-item" data-view="drives" id="nav-drives">
+      <span class="nav-icon">💾</span><span>USB Drives</span>
+    </div>
+    <div class="nav-item" data-view="files" id="nav-files">
+      <span class="nav-icon">📁</span><span>File Scanner</span>
+      <span class="nav-badge" id="badge-files" style="display:none">0</span>
+    </div>
+    <div class="nav-item" data-view="heuristic" id="nav-heuristic">
+      <span class="nav-icon">⚡</span><span>Heuristics</span>
+      <span class="nav-badge" id="badge-flags" style="display:none">0</span>
+    </div>
+    <div class="nav-item" data-view="metadata" id="nav-metadata">
+      <span class="nav-icon">🔍</span><span>Metadata</span>
+    </div>
+    <div class="nav-item" data-view="report" id="nav-report">
+      <span class="nav-icon">📊</span><span>Report</span>
+    </div>
+
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-section-label">System</div>
+    <div class="nav-item" data-view="log" id="nav-log">
+      <span class="nav-icon">🖥️</span><span>Activity Log</span>
+    </div>
+
+    <!-- USB Status Widget -->
+    <div id="usb-status-sidebar">
+      <div class="usb-indicator">
+        <div style="font-size:10px;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em;">USB Monitor</div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="usb-indicator-dot" id="monitor-dot"></span>
+          <span id="monitor-text" style="font-size:11px;color:var(--text-secondary);">Idle</span>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ─────────── MAIN CONTENT ─────────── -->
+  <main id="main">
+
+    <!-- ══════════════════════════════════
+         VIEW: DASHBOARD
+    ══════════════════════════════════ -->
+    <div class="view active" id="view-dashboard">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Security Dashboard</div>
+          <div class="page-subtitle">Real-time USB threat detection and analysis</div>
+        </div>
+        <div class="flex-row">
+          <div id="monitor-badge">
+            <span class="dot"></span>
+            <span id="monitor-badge-text">Monitoring Off</span>
+          </div>
+          <button class="btn btn-primary" id="btn-start-monitor">▶ Start Monitor</button>
+        </div>
+      </div>
+
+      <!-- Quick Stats -->
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Files</div>
+          <div class="stat-value" id="stat-total-files">—</div>
+          <div class="stat-sub">Last scan</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Flagged Files</div>
+          <div class="stat-value danger" id="stat-flagged">—</div>
+          <div class="stat-sub">Suspicious items</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Executables</div>
+          <div class="stat-value warning" id="stat-exe">—</div>
+          <div class="stat-sub">.exe / .dll / scripts</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Hidden Files</div>
+          <div class="stat-value" id="stat-hidden">—</div>
+          <div class="stat-sub">Concealed items</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Scan Duration</div>
+          <div class="stat-value text-mono" id="stat-duration">—</div>
+          <div class="stat-sub">Milliseconds</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Rules Applied</div>
+          <div class="stat-value" id="stat-rules">14</div>
+          <div class="stat-sub">Heuristic checks</div>
+        </div>
+      </div>
+
+      <!-- Risk Meter + Drive Selector -->
+      <div style="display:grid;grid-template-columns:220px 1fr;gap:16px;">
+
+        <!-- Risk Ring -->
+        <div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;">
+          <div class="card-title" style="margin-bottom:16px;"><span class="icon">🎯</span> Risk Score</div>
+          <div id="risk-meter-container">
+            <div class="risk-ring-wrapper">
+              <svg width="180" height="180" viewBox="0 0 180 180">
+                <circle id="risk-ring-bg"   cx="90" cy="90" r="80"/>
+                <circle id="risk-ring-fill" cx="90" cy="90" r="80"/>
+              </svg>
+              <div class="risk-ring-label">
+                <div id="risk-score-display">—</div>
+                <div id="risk-level-display">NO SCAN</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Drive + Scan -->
+        <div class="card">
+          <div class="card-title"><span class="icon">💾</span> Drive Selection &amp; Scan</div>
+
+          <div id="drive-selector-row">
+            <select id="drive-select">
+              <option value="">— Detecting USB drives... —</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" id="btn-refresh-drives">↺ Refresh</button>
+            <button class="btn btn-ghost btn-sm" id="btn-browse">📂 Browse</button>
+          </div>
+
+          <!-- Selected Drive Info -->
+          <div id="drive-info" style="margin-top:12px;display:none;">
+            <div class="flex-row text-sm">
+              <span class="text-muted">Drive:</span>
+              <span class="text-mono text-cyan" id="info-path">—</span>
+              <span class="text-muted" style="margin-left:auto;" id="info-size">—</span>
+            </div>
+          </div>
+
+          <!-- Scan Progress -->
+          <div id="scan-progress-section" style="margin-top:14px;">
+            <div class="scan-stage" id="scan-stage-text">Initializing...</div>
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill" id="progress-bar"></div>
+            </div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px;" id="scan-count-text">0 files scanned</div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex-row" style="margin-top:16px;flex-wrap:wrap;gap:10px;">
+            <button class="btn btn-primary" id="btn-full-scan" disabled>🔍 Full Scan</button>
+            <button class="btn btn-danger"  id="btn-stop-scan" style="display:none;">⛔ Stop</button>
+            <button class="btn btn-success" id="btn-export" disabled>📤 Export Report</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- USB Alerts -->
+      <div class="card" id="alert-panel" style="display:none;">
+        <div class="card-title"><span class="icon">🚨</span> Live USB Alerts</div>
+        <div id="alert-list"></div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════
+         VIEW: USB DRIVES
+    ══════════════════════════════════ -->
+    <div class="view" id="view-drives">
+      <div class="page-header">
+        <div>
+          <div class="page-title">USB Drives</div>
+          <div class="page-subtitle">All detected removable storage devices</div>
+        </div>
+        <button class="btn btn-ghost" id="btn-refresh-drives2">↺ Refresh Drives</button>
+      </div>
+
+      <div id="drives-list" class="flex-col">
+        <div class="empty-state">
+          <div class="empty-icon">💾</div>
+          <div class="empty-title">No USB Drives Detected</div>
+          <div class="empty-sub">Insert a USB drive or click Refresh to scan for connected devices.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════
+         VIEW: FILE SCANNER
+    ══════════════════════════════════ -->
+    <div class="view" id="view-files">
+      <div class="page-header">
+        <div>
+          <div class="page-title">File Scanner</div>
+          <div class="page-subtitle">All files found on the USB device</div>
+        </div>
+        <div class="flex-row text-sm text-muted">
+          <span id="file-count-label">0 files</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="table-toolbar">
+          <input class="search-input" type="text" id="file-search" placeholder="🔍  Search files..." />
+          <select class="filter-select" id="file-filter">
+            <option value="all">All Files</option>
+            <option value="flagged">Flagged Only</option>
+            <option value="executable">Executables</option>
+            <option value="hidden">Hidden</option>
+            <option value="archive">Archives</option>
+            <option value="document">Documents</option>
+          </select>
+          <span class="text-sm text-muted" id="file-filter-count"></span>
+        </div>
+
+        <div class="file-table-wrapper">
+          <table class="file-table" id="file-table">
+            <thead>
+              <tr>
+                <th>Filename</th>
+                <th>Type</th>
+                <th>Size</th>
+                <th>Flags</th>
+                <th>Modified</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="file-table-body">
+              <tr><td colspan="6"><div class="empty-state"><div class="empty-icon">📁</div><div class="empty-title">No files scanned yet</div><div class="empty-sub">Run a full scan from the Dashboard to populate this list.</div></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════
+         VIEW: HEURISTIC ANALYSIS
+    ══════════════════════════════════ -->
+    <div class="view" id="view-heuristic">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Heuristic Analysis</div>
+          <div class="page-subtitle">Rule-based threat detection results</div>
+        </div>
+        <div class="flex-row">
+          <span class="badge critical" id="h-critical-count">0 Critical</span>
+          <span class="badge high"     id="h-high-count">0 High</span>
+          <span class="badge medium"   id="h-medium-count">0 Medium</span>
+          <span class="badge low"      id="h-low-count">0 Low</span>
+        </div>
+      </div>
+
+      <!-- Summary cards -->
+      <div class="stat-grid" id="heuristic-rule-summary"></div>
+
+      <!-- Flags list -->
+      <div class="card">
+        <div class="card-title"><span class="icon">⚠️</span> Flagged Items</div>
+        <div id="heuristic-flags-list">
+          <div class="empty-state">
+            <div class="empty-icon">✅</div>
+            <div class="empty-title">No threats detected</div>
+            <div class="empty-sub">Run a full scan to detect suspicious patterns on your USB device.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════
+         VIEW: METADATA
+    ══════════════════════════════════ -->
+    <div class="view" id="view-metadata">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Metadata Explorer</div>
+          <div class="page-subtitle">File properties and forensic attributes</div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:16px;">
+        <!-- File list for selection -->
+        <div class="card" style="max-height:520px;overflow-y:auto;">
+          <div class="card-title"><span class="icon">📋</span> Select File</div>
+          <input class="search-input w-full" type="text" id="meta-search" placeholder="🔍  Search..." style="margin-bottom:10px;" />
+          <div id="meta-file-list">
+            <div class="empty-state">
+              <div class="empty-icon">🔍</div>
+              <div class="empty-title">No files available</div>
+              <div class="empty-sub">Run a scan first.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Metadata details -->
+        <div class="card" style="max-height:520px;overflow-y:auto;">
+          <div class="card-title"><span class="icon">🔎</span> File Details</div>
+          <div id="meta-details">
+            <div class="empty-state">
+              <div class="empty-icon">👆</div>
+              <div class="empty-title">Select a file</div>
+              <div class="empty-sub">Click any file on the left to view its metadata and forensic attributes.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════
+         VIEW: REPORT
+    ══════════════════════════════════ -->
+    <div class="view" id="view-report">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Analysis Report</div>
+          <div class="page-subtitle">Complete security assessment summary</div>
+        </div>
+        <button class="btn btn-success" id="btn-export2" disabled>📤 Export JSON Report</button>
+      </div>
+
+      <div id="report-content">
+        <div class="empty-state" style="padding:64px;">
+          <div class="empty-icon">📊</div>
+          <div class="empty-title">No Report Available</div>
+          <div class="empty-sub">Complete a full scan to generate an analysis report.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════
+         VIEW: LOG
+    ══════════════════════════════════ -->
+    <div class="view" id="view-log">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Activity Log</div>
+          <div class="page-subtitle">Real-time system events and scan activity</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-clear-log">🗑 Clear Log</button>
+      </div>
+
+      <div class="card">
+        <div id="log-terminal"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="icon">ℹ️</span> About USB Dead Drop Analyzer</div>
+        <div style="font-size:13px;color:var(--text-secondary);line-height:1.8;">
+          <p><strong style="color:var(--accent-cyan);">USB Dead Drop Analyzer</strong> is a cybersecurity forensics tool for detecting threats on unknown USB devices.</p>
+          <p style="margin-top:8px;">It performs <strong>heuristic analysis</strong> using 14 detection rules covering autorun files, hidden executables, double extensions, credential files, macro-enabled documents, and more.</p>
+          <p style="margin-top:8px;">Risk scores range from <span class="badge safe">0–34 SAFE</span> <span class="badge medium">35–69 SUSPICIOUS</span> <span class="badge critical">70–100 DANGEROUS</span></p>
+          <p style="margin-top:12px;color:var(--text-muted);font-size:12px;">⚠️ This tool performs read-only analysis. No files are executed or modified.</p>
+        </div>
+      </div>
+    </div>
+
+  </main><!-- #main -->
+</div><!-- #app -->
+
+<!-- Toast notifications -->
+<div id="toast-container"></div>
+
+<script src="renderer.js"></script>
+</body>
+</html>
